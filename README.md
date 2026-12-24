@@ -2,15 +2,23 @@
 
 A sample restaurant website made by [LoopFound](https://www.loopfound.in/) to show prospective restaurant clients. It is a concept site. It was not commissioned by Ratna Cafe.
 
+The current design is a minimal 3D page: a Three.js plate of idli and sambar, with a steel tumbler, sits in the hero. Scroll and pointer movement shift the camera. The earlier photo-led concept remains available at tag `concept-v1` (commit `bdeba55`).
+
 ## What the page includes
 
-- Hero
+- 3D hero with a graceful still image if WebGL is unavailable
 - Short story
 - Menu highlights, without prices
 - Gallery of concept visuals
 - Location and directions
 - Call button using the phone number printed on the cafe website
-- WhatsApp control left as a marked placeholder, because a WhatsApp number was not verified
+- WhatsApp left as a marked placeholder, because a WhatsApp number was not verified
+
+## Motion and devices
+
+- `prefers-reduced-motion` renders a still 3D frame
+- Smaller screens and low-power devices use a lighter scene
+- If WebGL cannot start, the concept photograph is shown instead
 
 ## Facts used
 
@@ -23,11 +31,11 @@ Only details that could be checked on public pages:
 
 Left out on purpose: prices, awards, reviews, opening hours, and a street number. Hours on third-party listings do not agree, and the cafe website does not publish them.
 
-Gallery pictures are concept visuals for this sample. They are not photographs of the cafe.
+Gallery pictures and the 3D plate are concept visuals for this sample. They are not photographs of the cafe.
 
 ## Run locally
 
-Open `index.html` in a browser, or serve the folder:
+Serve the folder. Opening `index.html` as a file will block the Three.js module.
 
 ```bash
 python3 -m http.server 8000

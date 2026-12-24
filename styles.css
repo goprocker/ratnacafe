@@ -274,6 +274,7 @@ p {
 #scene {
   display: block;
   z-index: 1;
+  background: transparent;
 }
 
 .hero-fallback {

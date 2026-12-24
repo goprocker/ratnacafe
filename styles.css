@@ -201,7 +201,7 @@ p {
 
 .hero {
   min-height: calc(100svh - var(--header));
-  padding: 1.5rem var(--pad) 2.5rem;
+  padding: 1.5rem var(--pad) 6.5rem;
   display: grid;
   gap: 1.5rem;
   align-items: end;
@@ -258,7 +258,8 @@ p {
 
 .hero-stage {
   position: relative;
-  min-height: 42vh;
+  min-height: 240px;
+  height: 240px;
   isolation: isolate;
 }
 
@@ -524,10 +525,12 @@ body.no-webgl #scene {
     align-items: center;
     gap: 2rem;
     padding-top: 0.5rem;
+    padding-bottom: 2.5rem;
   }
 
   .hero-stage {
     min-height: min(72vh, 640px);
+    height: auto;
   }
 
   .story {

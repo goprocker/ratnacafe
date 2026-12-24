@@ -99,7 +99,7 @@ async function startScene() {
   let running = true;
   let visible = true;
   let fitDistance = 4;
-  const baseRot = { x: 0.05, y: compact ? -0.15 : -0.22 };
+  const baseRot = { x: 0.07, y: compact ? -0.18 : -0.3 };
 
   function resize() {
     const width = Math.max(stage.clientWidth, 1);
@@ -110,7 +110,7 @@ async function startScene() {
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     const vFov = (camera.fov * Math.PI) / 180;
-    const margin = compact ? 1.12 : 1.16;
+    const margin = compact ? 1.08 : 1.14;
     const fitH = (cardH * margin) / (2 * Math.tan(vFov / 2));
     const fitW = (cardW * margin) / (2 * Math.tan(vFov / 2) * camera.aspect);
     fitDistance = Math.max(fitH, fitW);

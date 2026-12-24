@@ -2,7 +2,7 @@
 
 A sample restaurant website made by [LoopFound](https://www.loopfound.in/) to show prospective restaurant clients. It is a concept site. It was not commissioned by Ratna Cafe.
 
-The current design is a minimal 3D page. The hero places the sambar-idli concept photograph on a tilted card in a Three.js scene, with a soft shadow and a slight turn as the page scrolls. The earlier photo-led concept remains available at tag `concept-v1` (commit `bdeba55`).
+The current design is a minimal 3D page. The hero photograph is mapped onto a mesh displaced by `assets/hero-sambar-idli-depth.png`, so the idlis, plate, and tumbler separate as the camera drifts. The earlier photo-led concept remains available at tag `concept-v1` (commit `bdeba55`).
 
 ## What the page includes
 

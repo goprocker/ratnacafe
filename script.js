@@ -27,6 +27,25 @@ function updateProgress() {
 const plates = document.querySelectorAll(".plate");
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+if (reduceMotion) {
+  plates.forEach((plate) => plate.classList.add("is-in"));
+} else if ("IntersectionObserver" in window) {
+  const reveal = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-in");
+          reveal.unobserve(entry.target);
+        }
+      });
+    },
+    { threshold: 0.2 }
+  );
+  plates.forEach((plate) => reveal.observe(plate));
+} else {
+  plates.forEach((plate) => plate.classList.add("is-in"));
+}
+
 function updateDepth() {
   updateProgress();
   if (reduceMotion) return;
@@ -34,7 +53,7 @@ function updateDepth() {
     const rect = plate.getBoundingClientRect();
     const offset = (rect.top + rect.height / 2 - window.innerHeight / 2) / window.innerHeight;
     const img = plate.querySelector("img");
-    if (img) img.style.transform = `translateY(${offset * -12}px)`;
+    if (img) img.style.transform = `translateY(${offset * -16}px)`;
   });
 }
 

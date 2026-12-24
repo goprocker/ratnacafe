@@ -256,11 +256,19 @@ p {
   padding-bottom: 0.1rem;
 }
 
+.hero-visual {
+  width: 100%;
+}
+
 .hero-stage {
   position: relative;
-  min-height: 240px;
-  height: 240px;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 0;
+  height: auto;
   isolation: isolate;
+  overflow: hidden;
+  box-shadow: 0 24px 50px rgba(40, 24, 16, 0.12);
 }
 
 #scene,
@@ -289,14 +297,11 @@ p {
 }
 
 .stage-note {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  z-index: 2;
-  margin: 0;
+  margin: 0.7rem 0 0;
   color: var(--muted);
   font-size: 0.72rem;
   letter-spacing: 0.04em;
+  text-align: right;
 }
 
 body.has-webgl .hero-fallback {
@@ -397,7 +402,14 @@ body.no-webgl #scene {
   scroll-snap-align: start;
   transform: translateZ(0);
   transform-style: preserve-3d;
-  transition: transform 400ms ease;
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 700ms ease, transform 700ms ease;
+}
+
+.plate.is-in {
+  opacity: 1;
+  transform: none;
 }
 
 .plate img {
@@ -529,8 +541,9 @@ body.no-webgl #scene {
   }
 
   .hero-stage {
-    min-height: min(72vh, 640px);
+    min-height: 0;
     height: auto;
+    aspect-ratio: 16 / 9;
   }
 
   .story {
@@ -578,5 +591,6 @@ body.no-webgl #scene {
   .map-frame {
     transition: none;
     transform: none;
+    opacity: 1;
   }
 }

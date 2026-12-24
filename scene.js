@@ -52,102 +52,79 @@ async function startScene() {
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.92;
+  renderer.toneMappingExposure = 1.02;
   renderer.shadowMap.enabled = high;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(compact ? 36 : 30, 1, 0.1, 40);
-  camera.position.set(compact ? 3.35 : 3.05, compact ? 2.15 : 1.85, compact ? 4.35 : 3.95);
-
-  const bump = makeBumpTexture(THREE);
   scene.environment = makeStudioEnv(THREE, renderer);
 
+  const camera = new THREE.PerspectiveCamera(compact ? 32 : 28, 1, 0.1, 40);
+  camera.position.set(compact ? 1.85 : 1.7, compact ? 1.15 : 1.02, compact ? 2.55 : 2.35);
+
   const steel = new THREE.MeshPhysicalMaterial({
-    color: 0xaea89e,
+    color: 0xb7b2a8,
     metalness: 1,
-    roughness: 0.2,
-    clearcoat: 0.35,
-    clearcoatRoughness: 0.25,
-    envMapIntensity: 0.7,
-  });
-  const steelDark = new THREE.MeshPhysicalMaterial({
-    color: 0x8f8a82,
-    metalness: 1,
-    roughness: 0.28,
-    envMapIntensity: 0.65,
-  });
-  const idliMat = new THREE.MeshPhysicalMaterial({
-    color: 0xe7d8c2,
-    roughness: 0.8,
-    sheen: 0.35,
-    sheenColor: new THREE.Color(0xfff4e6),
-    bumpMap: bump,
-    bumpScale: 0.03,
-  });
-  const sambarMat = new THREE.MeshPhysicalMaterial({
-    color: 0x7a2f12,
     roughness: 0.18,
-    metalness: 0.02,
-    clearcoat: 0.85,
-    clearcoatRoughness: 0.14,
+    clearcoat: 0.35,
+    clearcoatRoughness: 0.2,
+    envMapIntensity: 1.05,
+    roughnessMap: makeSteelTexture(THREE),
   });
   const coffeeMat = new THREE.MeshPhysicalMaterial({
-    color: 0x6a3a22,
-    roughness: 0.26,
-    clearcoat: 0.5,
+    color: 0x5a311c,
+    roughness: 0.22,
+    clearcoat: 0.55,
+    clearcoatRoughness: 0.18,
+  });
+  const foamMat = new THREE.MeshPhysicalMaterial({
+    color: 0xc9a27a,
+    roughness: 0.48,
+    sheen: 0.4,
+    sheenColor: new THREE.Color(0xf0d2b0),
   });
 
-  const table = new THREE.Group();
-  scene.add(table);
+  const set = new THREE.Group();
+  scene.add(set);
 
-  const plate = new THREE.Mesh(makePlateGeometry(THREE, high ? 80 : 40), steel);
-  plate.castShadow = high;
-  plate.receiveShadow = high;
-  table.add(plate);
+  const davara = new THREE.Mesh(makeDavaraGeometry(THREE, high ? 72 : 36), steel);
+  davara.castShadow = high;
+  davara.receiveShadow = high;
+  set.add(davara);
 
-  const sambar = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.86, 0.9, 0.05, high ? 64 : 32),
-    sambarMat
+  const davaraCoffee = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.34, 0.34, 0.02, 40),
+    coffeeMat
   );
-  sambar.position.y = 0.088;
-  sambar.receiveShadow = high;
-  table.add(sambar);
-
-  const idliA = makeIdli(THREE, idliMat, high);
-  idliA.position.set(-0.22, 0.12, 0.05);
-  table.add(idliA);
-
-  const idliB = makeIdli(THREE, idliMat, high);
-  idliB.position.set(0.25, 0.115, -0.05);
-  idliB.rotation.y = 0.45;
-  table.add(idliB);
-
-  addGarnish(THREE, table, high);
+  davaraCoffee.position.y = 0.055;
+  set.add(davaraCoffee);
 
   const tumbler = new THREE.Group();
-  const cup = new THREE.Mesh(makeTumblerGeometry(THREE, high ? 56 : 28), steel);
+  const cup = new THREE.Mesh(makeTumblerGeometry(THREE, high ? 64 : 32), steel);
   cup.castShadow = high;
   cup.receiveShadow = high;
   tumbler.add(cup);
 
   const coffee = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.198, 0.198, 0.018, 32),
+    new THREE.CylinderGeometry(0.195, 0.195, 0.02, 32),
     coffeeMat
   );
-  coffee.position.y = 0.405;
+  coffee.position.y = 0.4;
   tumbler.add(coffee);
 
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.226, 0.011, 10, 40), steelDark);
-  rim.rotation.x = Math.PI / 2;
-  rim.position.y = 0.458;
-  tumbler.add(rim);
+  const foam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.188, 0.188, 0.012, 32),
+    foamMat
+  );
+  foam.position.y = 0.414;
+  tumbler.add(foam);
 
-  tumbler.position.set(1.2, 0, 0.4);
-  table.add(tumbler);
+  tumbler.position.set(0.62, 0, 0.08);
+  set.add(tumbler);
+  set.position.set(-0.22, 0, 0);
 
   const shadow = new THREE.Mesh(
-    new THREE.CircleGeometry(1.55, 48),
+    new THREE.CircleGeometry(1.35, 48),
     new THREE.MeshBasicMaterial({
       map: makeShadowTexture(THREE),
       transparent: true,
@@ -155,45 +132,45 @@ async function startScene() {
     })
   );
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.set(0.15, -0.02, 0.08);
+  shadow.position.set(0.05, -0.01, 0.04);
   scene.add(shadow);
 
   if (high) {
     const catcher = new THREE.Mesh(
-      new THREE.PlaneGeometry(8, 8),
-      new THREE.ShadowMaterial({ opacity: 0.12 })
+      new THREE.PlaneGeometry(6, 6),
+      new THREE.ShadowMaterial({ opacity: 0.14 })
     );
     catcher.rotation.x = -Math.PI / 2;
-    catcher.position.y = -0.028;
+    catcher.position.y = -0.018;
     catcher.receiveShadow = true;
     scene.add(catcher);
   }
 
-  const steam = still ? null : makeSteam(THREE, high ? 64 : 24);
+  const steam = still ? null : makeSteam(THREE, high ? 56 : 22);
   if (steam) scene.add(steam.points);
 
-  scene.add(new THREE.HemisphereLight(0xfff4e6, 0x8d7b68, 0.55));
+  scene.add(new THREE.HemisphereLight(0xfff6ea, 0x6f6256, 0.7));
 
-  const key = new THREE.DirectionalLight(0xfff1dc, 2.45);
-  key.position.set(2.6, 4.4, 2.1);
+  const key = new THREE.DirectionalLight(0xfff1dc, 2.6);
+  key.position.set(2.2, 3.8, 2.4);
   key.castShadow = high;
   if (high) {
     key.shadow.mapSize.set(1024, 1024);
     key.shadow.camera.near = 0.5;
-    key.shadow.camera.far = 14;
-    key.shadow.camera.left = -3.2;
-    key.shadow.camera.right = 3.2;
-    key.shadow.camera.top = 3.2;
-    key.shadow.camera.bottom = -3.2;
+    key.shadow.camera.far = 12;
+    key.shadow.camera.left = -2.5;
+    key.shadow.camera.right = 2.5;
+    key.shadow.camera.top = 2.5;
+    key.shadow.camera.bottom = -2.5;
   }
   scene.add(key);
 
-  const fill = new THREE.DirectionalLight(0xd7e4d2, 0.5);
-  fill.position.set(-2.6, 1.8, -1.1);
+  const fill = new THREE.DirectionalLight(0xd5e4d4, 0.55);
+  fill.position.set(-2.4, 1.5, -1.4);
   scene.add(fill);
 
-  const rimLight = new THREE.PointLight(0xffc9a0, 0.6, 9);
-  rimLight.position.set(-1.5, 1.3, 1.9);
+  const rimLight = new THREE.PointLight(0xffd2ae, 0.7, 8);
+  rimLight.position.set(-1.2, 1.1, 1.6);
   scene.add(rimLight);
 
   const pointer = { x: 0, y: 0 };
@@ -229,20 +206,20 @@ async function startScene() {
     pointer.y += (pointerTarget.y - pointer.y) * 0.06;
 
     if (!still) {
-      table.rotation.y = t * 0.11 + heroProgress * 0.5;
-      table.position.y = Math.sin(t * 0.7) * 0.022;
+      set.rotation.y = t * 0.16 + heroProgress * 0.45;
+      set.position.y = Math.sin(t * 0.8) * 0.018;
       if (steam) steam.update(t);
     } else {
-      table.rotation.y = 0.38;
+      set.rotation.y = 0.42;
     }
 
-    const baseX = compact ? 3.35 : 3.05;
-    const baseY = compact ? 2.15 : 1.85;
-    const baseZ = compact ? 4.35 : 3.95;
-    camera.position.x = baseX - heroProgress * 0.55 + pointer.x * 0.22;
-    camera.position.y = baseY + heroProgress * 0.42 + pointer.y * 0.12;
-    camera.position.z = baseZ - heroProgress * 0.28;
-    camera.lookAt(0.28, 0.12, 0.08);
+    const baseX = compact ? 1.85 : 1.7;
+    const baseY = compact ? 1.15 : 1.02;
+    const baseZ = compact ? 2.55 : 2.35;
+    camera.position.x = baseX - heroProgress * 0.28 + pointer.x * 0.16;
+    camera.position.y = baseY + heroProgress * 0.28 + pointer.y * 0.1;
+    camera.position.z = baseZ - heroProgress * 0.18;
+    camera.lookAt(0.08, 0.22, 0.02);
     renderer.render(scene, camera);
   }
 
@@ -279,16 +256,16 @@ async function startScene() {
   else requestAnimationFrame(frame);
 }
 
-function makePlateGeometry(THREE, segments) {
+function makeDavaraGeometry(THREE, segments) {
   const points = [
     [0.0, 0.0],
-    [0.9, 0.0],
-    [1.02, 0.025],
-    [1.1, 0.09],
-    [1.13, 0.15],
-    [1.07, 0.175],
-    [0.98, 0.1],
-    [0.0, 0.07],
+    [0.3, 0.0],
+    [0.38, 0.02],
+    [0.46, 0.08],
+    [0.5, 0.13],
+    [0.46, 0.145],
+    [0.38, 0.08],
+    [0.0, 0.05],
   ].map(([x, y]) => new THREE.Vector2(x, y));
   return new THREE.LatheGeometry(points, segments);
 }
@@ -298,72 +275,14 @@ function makeTumblerGeometry(THREE, segments) {
     [0.0, 0.0],
     [0.2, 0.0],
     [0.215, 0.02],
-    [0.23, 0.4],
-    [0.245, 0.45],
-    [0.225, 0.47],
-    [0.205, 0.42],
-    [0.19, 0.05],
+    [0.228, 0.4],
+    [0.242, 0.46],
+    [0.222, 0.48],
+    [0.202, 0.43],
+    [0.188, 0.05],
     [0.0, 0.04],
   ].map(([x, y]) => new THREE.Vector2(x, y));
   return new THREE.LatheGeometry(points, segments);
-}
-
-function makeIdli(THREE, material, high) {
-  const points = [
-    [0.0, 0.0],
-    [0.2, 0.0],
-    [0.29, 0.035],
-    [0.31, 0.08],
-    [0.27, 0.13],
-    [0.16, 0.165],
-    [0.0, 0.175],
-  ].map(([x, y]) => new THREE.Vector2(x, y));
-  const geometry = new THREE.LatheGeometry(points, high ? 48 : 28);
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.castShadow = high;
-  mesh.receiveShadow = high;
-  return mesh;
-}
-
-function makeLeafGeometry(THREE, segments) {
-  const geometry = new THREE.PlaneGeometry(2.8, 1.95, segments, segments);
-  const pos = geometry.attributes.position;
-  for (let i = 0; i < pos.count; i += 1) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const wave = Math.sin(x * 1.55) * 0.05 + Math.cos(y * 2.05) * 0.028;
-    const tip = Math.max(0, x - 0.95) * 0.09;
-    pos.setZ(i, wave - tip);
-  }
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
-function addGarnish(THREE, table, high) {
-  const leafMat = new THREE.MeshStandardMaterial({
-    color: 0x1d572e,
-    roughness: 0.52,
-    side: THREE.DoubleSide,
-  });
-  for (let i = 0; i < 4; i += 1) {
-    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), leafMat);
-    leaf.scale.set(1.7, 0.16, 0.72);
-    leaf.position.set(-0.08 + i * 0.13, 0.125, 0.3 - i * 0.06);
-    leaf.rotation.set(0.35, i * 0.65, 0.25);
-    leaf.castShadow = high;
-    table.add(leaf);
-  }
-
-  const bitMat = new THREE.MeshStandardMaterial({
-    color: 0xc45a28,
-    roughness: 0.45,
-  });
-  for (let i = 0; i < 5; i += 1) {
-    const bit = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), bitMat);
-    bit.scale.set(1.3, 0.45, 0.8);
-    bit.position.set(-0.45 + i * 0.18, 0.12, -0.28 + (i % 2) * 0.16);
-    table.add(bit);
-  }
 }
 
 function makeSteam(THREE, count) {
@@ -371,10 +290,10 @@ function makeSteam(THREE, count) {
   const seeds = [];
   for (let i = 0; i < count; i += 1) {
     const seed = {
-      x: 1.2 + (Math.random() - 0.5) * 0.16,
-      z: 0.4 + (Math.random() - 0.5) * 0.16,
-      y: 0.48 + Math.random() * 0.7,
-      speed: 0.12 + Math.random() * 0.16,
+      x: 0.4 + (Math.random() - 0.5) * 0.16,
+      z: 0.08 + (Math.random() - 0.5) * 0.16,
+      y: 0.5 + Math.random() * 0.55,
+      speed: 0.14 + Math.random() * 0.16,
     };
     seeds.push(seed);
     positions[i * 3] = seed.x;
@@ -385,9 +304,9 @@ function makeSteam(THREE, count) {
   geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
   const material = new THREE.PointsMaterial({
     color: 0xf7f1e7,
-    size: 0.032,
+    size: 0.028,
     transparent: true,
-    opacity: 0.4,
+    opacity: 0.42,
     depthWrite: false,
   });
   const points = new THREE.Points(geometry, material);
@@ -397,12 +316,12 @@ function makeSteam(THREE, count) {
       const attr = geometry.getAttribute("position");
       for (let i = 0; i < count; i += 1) {
         const seed = seeds[i];
-        const y = 0.5 + ((seed.y + time * seed.speed) % 0.8);
+        const y = 0.5 + ((seed.y + time * seed.speed) % 0.7);
         attr.setXYZ(
           i,
-          seed.x + Math.sin(time * 1.4 + i) * 0.03,
+          seed.x + Math.sin(time * 1.5 + i) * 0.025,
           y,
-          seed.z + Math.cos(time * 1.1 + i) * 0.025
+          seed.z + Math.cos(time * 1.2 + i) * 0.02
         );
       }
       attr.needsUpdate = true;
@@ -413,40 +332,63 @@ function makeSteam(THREE, count) {
 function makeStudioEnv(THREE, renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0xcfc6b8);
+  envScene.background = new THREE.Color(0xb9b0a4);
 
   const room = new THREE.Mesh(
     new THREE.BoxGeometry(10, 10, 10),
-    new THREE.MeshBasicMaterial({ color: 0xd8d0c4, side: THREE.BackSide })
+    new THREE.MeshBasicMaterial({ color: 0xcfc6ba, side: THREE.BackSide })
   );
   envScene.add(room);
 
-  const dark = new THREE.Mesh(
-    new THREE.PlaneGeometry(6, 6),
-    new THREE.MeshBasicMaterial({ color: 0x3a332c })
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(8, 8),
+    new THREE.MeshBasicMaterial({ color: 0x2c2621 })
   );
-  dark.position.set(0, -3.2, 0);
-  dark.rotation.x = Math.PI / 2;
-  envScene.add(dark);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -3.4;
+  envScene.add(floor);
 
   const warm = new THREE.Mesh(
-    new THREE.PlaneGeometry(5, 5),
-    new THREE.MeshBasicMaterial({ color: 0xffe0c2 })
+    new THREE.PlaneGeometry(4.5, 4.5),
+    new THREE.MeshBasicMaterial({ color: 0xffe4c8 })
   );
-  warm.position.set(3.2, 2.4, 2.4);
+  warm.position.set(3.1, 2.2, 2.2);
   warm.lookAt(0, 0, 0);
   envScene.add(warm);
 
   const cool = new THREE.Mesh(
-    new THREE.PlaneGeometry(4, 4),
-    new THREE.MeshBasicMaterial({ color: 0xd9e6d8 })
+    new THREE.PlaneGeometry(3.5, 3.5),
+    new THREE.MeshBasicMaterial({ color: 0xd5e2d4 })
   );
-  cool.position.set(-3.4, 1.6, -2.2);
+  cool.position.set(-3.2, 1.4, -2);
   cool.lookAt(0, 0, 0);
   envScene.add(cool);
 
   const texture = pmrem.fromScene(envScene, 0.03).texture;
   pmrem.dispose();
+  return texture;
+}
+
+function makeSteelTexture(THREE) {
+  const size = 256;
+  const canvasEl = document.createElement("canvas");
+  canvasEl.width = size;
+  canvasEl.height = size;
+  const ctx = canvasEl.getContext("2d");
+  ctx.fillStyle = "#8d8982";
+  ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 1100; i += 1) {
+    const y = Math.random() * size;
+    ctx.strokeStyle = `rgba(255,255,255,${0.03 + Math.random() * 0.07})`;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(size, y + (Math.random() - 0.5) * 6);
+    ctx.stroke();
+  }
+  const texture = new THREE.CanvasTexture(canvasEl);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(2, 3);
   return texture;
 }
 
@@ -456,36 +398,11 @@ function makeShadowTexture(THREE) {
   canvasEl.width = size;
   canvasEl.height = size;
   const ctx = canvasEl.getContext("2d");
-  const gradient = ctx.createRadialGradient(128, 128, 18, 128, 128, 124);
-  gradient.addColorStop(0, "rgba(40, 24, 16, 0.28)");
+  const gradient = ctx.createRadialGradient(128, 128, 16, 128, 128, 124);
+  gradient.addColorStop(0, "rgba(40, 24, 16, 0.3)");
   gradient.addColorStop(0.55, "rgba(40, 24, 16, 0.1)");
   gradient.addColorStop(1, "rgba(40, 24, 16, 0)");
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, size, size);
   return new THREE.CanvasTexture(canvasEl);
-}
-
-function makeBumpTexture(THREE) {
-  const size = 128;
-  const canvasEl = document.createElement("canvas");
-  canvasEl.width = size;
-  canvasEl.height = size;
-  const ctx = canvasEl.getContext("2d");
-  const image = ctx.createImageData(size, size);
-  for (let y = 0; y < size; y += 1) {
-    for (let x = 0; x < size; x += 1) {
-      const i = (y * size + x) * 4;
-      const n = 150 + Math.random() * 90;
-      image.data[i] = n;
-      image.data[i + 1] = n;
-      image.data[i + 2] = n;
-      image.data[i + 3] = 255;
-    }
-  }
-  ctx.putImageData(image, 0, 0);
-  const texture = new THREE.CanvasTexture(canvasEl);
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(3, 3);
-  return texture;
 }

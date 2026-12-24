@@ -107,7 +107,8 @@ p {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: color-mix(in srgb, var(--cream) 88%, transparent);
+  background: color-mix(in srgb, var(--cream) 92%, transparent);
+  border-bottom: 1px solid var(--line);
 }
 
 .header-inner {
@@ -392,7 +393,7 @@ body.no-webgl #scene {
 .plate {
   margin: 0;
   scroll-snap-align: start;
-  transform: rotateY(-8deg) translateZ(0);
+  transform: translateZ(0);
   transform-style: preserve-3d;
   transition: transform 400ms ease;
 }
@@ -450,9 +451,8 @@ body.no-webgl #scene {
 
 .map-frame {
   min-height: 340px;
+  margin-bottom: 5.5rem;
   background: var(--cream-2);
-  transform: perspective(1000px) rotateY(-4deg);
-  transform-origin: left center;
 }
 
 .map-frame iframe {
@@ -546,6 +546,12 @@ body.no-webgl #scene {
   .visit {
     grid-template-columns: 0.9fr 1.1fr;
     align-items: stretch;
+  }
+
+  .map-frame {
+    margin-bottom: 0;
+    transform: perspective(1000px) rotateY(-4deg);
+    transform-origin: left center;
   }
 
   .site-footer {

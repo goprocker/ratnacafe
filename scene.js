@@ -6,6 +6,7 @@ const saveData = Boolean(navigator.connection && navigator.connection.saveData);
 const lowMemory = (navigator.deviceMemory || 8) <= 2;
 const lowCpu = (navigator.hardwareConcurrency || 8) <= 2;
 const compact = window.matchMedia("(max-width: 859px)").matches;
+const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
 
 function webglAvailable() {
   try {
@@ -41,10 +42,11 @@ async function startScene() {
   const quality = qualityLevel();
   const high = quality === "high";
   const still = quality === "still";
+  const debugSide = new URLSearchParams(location.search).has("debug");
 
   const renderer = new THREE.WebGLRenderer({
     canvas,
-    antialias: high,
+    antialias: true,
     alpha: true,
     powerPreference: high ? "high-performance" : "low-power",
   });
@@ -56,52 +58,111 @@ async function startScene() {
   const camera = new THREE.PerspectiveCamera(compact ? 34 : 32, 1, 0.1, 40);
 
   const loader = new THREE.TextureLoader();
-  const [photo, depthTex] = await Promise.all([
-    loader.loadAsync("assets/hero-sambar-idli.jpg"),
+  const [backgroundMap, plateMap, tumblerMap, depthTex] = await Promise.all([
+    loader.loadAsync("assets/hero-bg.png"),
+    loader.loadAsync("assets/hero-plate.png"),
+    loader.loadAsync("assets/hero-tumbler.png"),
     loader.loadAsync("assets/hero-sambar-idli-depth.png"),
   ]);
-  photo.colorSpace = THREE.SRGBColorSpace;
-  photo.anisotropy = high ? 8 : 2;
-  photo.minFilter = THREE.LinearMipmapLinearFilter;
+
+  [backgroundMap, plateMap, tumblerMap].forEach((texture) => {
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = high ? 8 : 2;
+    texture.minFilter = THREE.LinearFilter;
+    texture.magFilter = THREE.LinearFilter;
+    texture.generateMipmaps = false;
+  });
   depthTex.colorSpace = THREE.NoColorSpace;
   depthTex.minFilter = THREE.LinearFilter;
   depthTex.magFilter = THREE.LinearFilter;
   depthTex.generateMipmaps = false;
-  depthTex.wrapS = THREE.ClampToEdgeWrapping;
-  depthTex.wrapT = THREE.ClampToEdgeWrapping;
 
   const planeW = 2.56;
   const planeH = planeW * (720 / 1280);
-  const segmentsX = high ? 240 : still ? 160 : 128;
+  const segmentsX = high ? 220 : still ? 140 : 112;
   const segmentsY = Math.round(segmentsX * (720 / 1280));
-  const geometry = new THREE.PlaneGeometry(planeW, planeH, segmentsX, segmentsY);
-  displaceByDepth(geometry, depthTex.image, high ? 0.34 : still ? 0.26 : 0.28);
+  const displacement = high ? 0.56 : still ? 0.4 : 0.46;
 
-  const photoMesh = new THREE.Mesh(
-    geometry,
-    new THREE.MeshBasicMaterial({ map: photo })
-  );
-
-  const set = new THREE.Group();
-  set.add(photoMesh);
-
-  const shadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(planeW * 0.92, planeH * 0.28),
+  const background = new THREE.Mesh(
+    new THREE.PlaneGeometry(planeW, planeH, 1, 1),
     new THREE.MeshBasicMaterial({
-      map: makeShadowTexture(THREE),
+      map: backgroundMap,
       transparent: true,
       depthWrite: false,
     })
   );
-  shadow.position.set(0.02, -planeH * 0.58, -0.12);
-  set.add(shadow);
-  scene.add(set);
+  background.position.z = 0;
+  background.renderOrder = 0;
 
-  const steam = still ? null : makeSteam(THREE, high ? 9 : 6);
+  const plateGeometry = new THREE.PlaneGeometry(planeW, planeH, segmentsX, segmentsY);
+  const plateAlpha = readAlpha(plateMap.image);
+  const rimDistance = distanceFromEdge(plateAlpha);
+  displacePlate(plateGeometry, depthTex.image, plateAlpha, rimDistance, displacement);
+  const plateStats = measureDepth(plateGeometry);
+  console.info("[hero-debug]", {
+    segmentsX,
+    segmentsY,
+    vertices: plateStats.vertices,
+    zMin: plateStats.zMin,
+    zMax: plateStats.zMax,
+    displacement,
+    layers: ["background", "plate", "tumbler"],
+  });
+
+  const plate = new THREE.Mesh(
+    plateGeometry,
+    new THREE.MeshBasicMaterial({
+      map: plateMap,
+      transparent: true,
+      depthWrite: false,
+    })
+  );
+  plate.position.z = 0.26;
+  plate.renderOrder = 2;
+
+  const tumbler = new THREE.Mesh(
+    new THREE.PlaneGeometry(planeW, planeH, 1, 1),
+    new THREE.MeshBasicMaterial({
+      map: tumblerMap,
+      transparent: true,
+      depthWrite: false,
+    })
+  );
+  tumbler.position.z = 0.5;
+  tumbler.renderOrder = 4;
+
+  const plateShadow = makeContactShadow(THREE, 1.72, 0.62, 0.42);
+  plateShadow.position.set(-0.14, -0.46, 0.18);
+  plateShadow.renderOrder = 1;
+  const tumblerShadow = makeContactShadow(THREE, 0.52, 0.28, 0.38);
+  tumblerShadow.position.set(0.8, 0.02, 0.42);
+  tumblerShadow.renderOrder = 3;
+
+  const set = new THREE.Group();
+  set.add(background, plateShadow, plate, tumblerShadow, tumbler);
+
+  let plateWire = null;
+  if (debugSide) {
+    plateWire = new THREE.Mesh(
+      plateGeometry,
+      new THREE.MeshBasicMaterial({
+        color: 0x1b1612,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.55,
+      })
+    );
+    plateWire.position.z = plate.position.z + 0.004;
+    set.add(plateWire);
+  }
+
+  const steam = still ? null : makeSteam(THREE, high ? 18 : 12);
   if (steam) {
-    steam.group.position.set(-0.12, 0.06, 0.5);
+    steam.group.position.set(-0.02, -0.28, 0.64);
+    steam.group.renderOrder = 5;
     set.add(steam.group);
   }
+  scene.add(set);
 
   const pointer = { x: 0, y: 0 };
   const pointerTarget = { x: 0, y: 0 };
@@ -109,6 +170,20 @@ async function startScene() {
   let running = true;
   let visible = true;
   let fitDistance = 3.4;
+  const yawLimit = THREE.MathUtils.degToRad(compact ? 12 : 15);
+  const pitchLimit = THREE.MathUtils.degToRad(compact ? 5.5 : 7);
+
+  function layoutLayers() {
+    const distance = Math.max(fitDistance, 0.8);
+    const plateScale = (distance - plate.position.z) / distance;
+    const tumblerScale = (distance - tumbler.position.z) / distance;
+    plate.scale.setScalar(plateScale);
+    tumbler.scale.setScalar(tumblerScale);
+    plateShadow.scale.setScalar((distance - plateShadow.position.z) / distance);
+    tumblerShadow.scale.setScalar((distance - tumblerShadow.position.z) / distance);
+    if (plateWire) plateWire.scale.setScalar(plateScale);
+    if (steam) steam.group.scale.setScalar((distance - 0.62) / distance);
+  }
 
   function resize() {
     const width = Math.max(stage.clientWidth, 1);
@@ -119,10 +194,11 @@ async function startScene() {
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     const vFov = (camera.fov * Math.PI) / 180;
-    const margin = compact ? 0.97 : 0.95;
-    const fitH = (planeH * margin) / (2 * Math.tan(vFov / 2));
-    const fitW = (planeW * margin) / (2 * Math.tan(vFov / 2) * camera.aspect);
+    const fill = compact ? 0.74 : 0.78;
+    const fitH = planeH / (2 * Math.tan(vFov / 2) * fill);
+    const fitW = planeW / (2 * Math.tan(vFov / 2) * camera.aspect * fill);
     fitDistance = Math.max(fitH, fitW);
+    layoutLayers();
   }
 
   function readScroll() {
@@ -137,21 +213,32 @@ async function startScene() {
     if (!visible || document.hidden) return;
 
     const t = time * 0.001;
-    pointer.x += (pointerTarget.x - pointer.x) * 0.055;
-    pointer.y += (pointerTarget.y - pointer.y) * 0.055;
+    pointer.x += (pointerTarget.x - pointer.x) * 0.06;
+    pointer.y += (pointerTarget.y - pointer.y) * 0.06;
 
-    const driftX = still ? 0 : Math.sin(t * 0.18) * 0.07;
-    const driftY = still ? 0 : Math.cos(t * 0.14) * 0.03;
-    const restX = still ? 0.08 : 0.12;
-    const restY = still ? 0.05 : 0.07;
+    const driftYaw = still ? 0 : Math.sin(t * 0.22) * THREE.MathUtils.degToRad(3.2);
+    const driftPitch = still ? 0 : Math.cos(t * 0.17) * THREE.MathUtils.degToRad(1.6);
+    const yaw = still
+      ? THREE.MathUtils.degToRad(3)
+      : pointer.x * yawLimit + driftYaw + heroProgress * THREE.MathUtils.degToRad(4);
+    const pitch = still
+      ? THREE.MathUtils.degToRad(1.5)
+      : pointer.y * pitchLimit + driftPitch + heroProgress * THREE.MathUtils.degToRad(2);
 
-    camera.position.x = restX + driftX + pointer.x * 0.38 + heroProgress * 0.2;
-    camera.position.y = restY + driftY + pointer.y * 0.16 + heroProgress * 0.08;
-    camera.position.z = fitDistance - heroProgress * 0.1;
-    camera.lookAt(0.0, -0.01, 0.1);
+    if (debugSide) {
+      camera.position.set(3.4, 0.45, 0.7);
+      camera.lookAt(0.0, 0.0, 0.24);
+    } else {
+      const radius = fitDistance - heroProgress * 0.06;
+      camera.position.set(
+        Math.sin(yaw) * Math.cos(pitch) * radius,
+        Math.sin(pitch) * radius,
+        Math.cos(yaw) * Math.cos(pitch) * radius
+      );
+      camera.lookAt(0.0, -0.01, 0.16);
+    }
 
     if (!still && steam) steam.update(t);
-
     renderer.render(scene, camera);
   }
 
@@ -160,6 +247,12 @@ async function startScene() {
     const rect = stage.getBoundingClientRect();
     pointerTarget.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     pointerTarget.y = -(((event.clientY - rect.top) / rect.height) * 2 - 1);
+  }
+
+  function onTilt(event) {
+    if (still || event.gamma == null || event.beta == null) return;
+    pointerTarget.x = Math.max(-1, Math.min(1, event.gamma / 22));
+    pointerTarget.y = Math.max(-1, Math.min(1, (event.beta - 48) / 28));
   }
 
   resize();
@@ -178,6 +271,8 @@ async function startScene() {
   window.addEventListener("resize", resize);
   window.addEventListener("scroll", readScroll, { passive: true });
   stage.addEventListener("pointermove", onPointer);
+  stage.addEventListener("pointerdown", onPointer);
+  if (coarsePointer) window.addEventListener("deviceorientation", onTilt);
   canvas.addEventListener("webglcontextlost", (event) => {
     event.preventDefault();
     running = false;
@@ -188,27 +283,132 @@ async function startScene() {
   else requestAnimationFrame(frame);
 }
 
-function displaceByDepth(geometry, image, strength) {
+function readAlpha(image) {
   const canvasEl = document.createElement("canvas");
   canvasEl.width = image.width;
   canvasEl.height = image.height;
   const ctx = canvasEl.getContext("2d", { willReadFrequently: true });
   ctx.drawImage(image, 0, 0);
-  const pixels = ctx.getImageData(0, 0, canvasEl.width, canvasEl.height).data;
+  return {
+    width: canvasEl.width,
+    height: canvasEl.height,
+    pixels: ctx.getImageData(0, 0, canvasEl.width, canvasEl.height).data,
+  };
+}
+
+function displacePlate(geometry, depthImage, alphaImage, rimDistance, strength) {
+  const depth = blurDepth(readAlpha(depthImage), 2);
   const position = geometry.attributes.position;
   const uv = geometry.attributes.uv;
+  const feather = Math.max(18, Math.round(alphaImage.width * 0.028));
 
   for (let i = 0; i < position.count; i += 1) {
     const u = uv.getX(i);
     const v = uv.getY(i);
-    const depth = sampleDepth(pixels, canvasEl.width, canvasEl.height, u, 1 - v);
-    const edge = Math.min(u, 1 - u, v, 1 - v);
-    const fade = Math.min(1, edge / 0.08);
-    position.setZ(i, depth * strength * fade);
+    const sample = sampleDepth(depth.pixels, depth.width, depth.height, u, 1 - v);
+    const alpha = sampleAlpha(alphaImage, u, 1 - v);
+    const edge = sampleDistance(rimDistance, u, 1 - v);
+    const hold = smoothstep(0.2, 0.85, alpha) * smoothstep(2, feather, edge);
+    position.setZ(i, sample * strength * hold);
   }
 
   position.needsUpdate = true;
   geometry.computeVertexNormals();
+}
+
+function distanceFromEdge(alphaImage) {
+  const { pixels, width, height } = alphaImage;
+  const dist = new Float32Array(width * height);
+  const inf = 1e6;
+  for (let i = 0, p = 3; i < dist.length; i += 1, p += 4) {
+    dist[i] = pixels[p] > 140 ? inf : 0;
+  }
+
+  const step = (x, y, ox, oy, cost) => {
+    const nx = x + ox;
+    const ny = y + oy;
+    if (nx < 0 || ny < 0 || nx >= width || ny >= height) return cost;
+    return dist[ny * width + nx] + cost;
+  };
+
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const i = y * width + x;
+      if (dist[i] === 0) continue;
+      dist[i] = Math.min(
+        dist[i],
+        step(x, y, -1, 0, 1),
+        step(x, y, 0, -1, 1),
+        step(x, y, -1, -1, 1.414),
+        step(x, y, 1, -1, 1.414)
+      );
+    }
+  }
+  for (let y = height - 1; y >= 0; y -= 1) {
+    for (let x = width - 1; x >= 0; x -= 1) {
+      const i = y * width + x;
+      if (dist[i] === 0) continue;
+      dist[i] = Math.min(
+        dist[i],
+        step(x, y, 1, 0, 1),
+        step(x, y, 0, 1, 1),
+        step(x, y, 1, 1, 1.414),
+        step(x, y, -1, 1, 1.414)
+      );
+    }
+  }
+  return { dist, width, height };
+}
+
+function sampleDistance(field, u, v) {
+  const x = Math.min(field.width - 1, Math.max(0, Math.round(u * (field.width - 1))));
+  const y = Math.min(field.height - 1, Math.max(0, Math.round(v * (field.height - 1))));
+  return field.dist[y * field.width + x];
+}
+
+function blurDepth(depth, radius) {
+  const { pixels, width, height } = depth;
+  const source = new Float32Array(width * height);
+  for (let i = 0, p = 0; i < source.length; i += 1, p += 4) source[i] = pixels[p];
+  const blurred = new Float32Array(source.length);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      let sum = 0;
+      let count = 0;
+      for (let oy = -radius; oy <= radius; oy += 1) {
+        const yy = y + oy;
+        if (yy < 0 || yy >= height) continue;
+        for (let ox = -radius; ox <= radius; ox += 1) {
+          const xx = x + ox;
+          if (xx < 0 || xx >= width) continue;
+          sum += source[yy * width + xx];
+          count += 1;
+        }
+      }
+      blurred[y * width + x] = sum / count;
+    }
+  }
+  const out = new Uint8ClampedArray(pixels.length);
+  for (let i = 0, p = 0; i < blurred.length; i += 1, p += 4) {
+    const value = blurred[i];
+    out[p] = value;
+    out[p + 1] = value;
+    out[p + 2] = value;
+    out[p + 3] = 255;
+  }
+  return { width, height, pixels: out };
+}
+
+function measureDepth(geometry) {
+  const position = geometry.attributes.position;
+  let zMin = Infinity;
+  let zMax = -Infinity;
+  for (let i = 0; i < position.count; i += 1) {
+    const z = position.getZ(i);
+    if (z < zMin) zMin = z;
+    if (z > zMax) zMax = z;
+  }
+  return { vertices: position.count, zMin, zMax };
 }
 
 function sampleDepth(pixels, width, height, u, v) {
@@ -229,6 +429,18 @@ function sampleDepth(pixels, width, height, u, v) {
   return top + (bottom - top) * ty;
 }
 
+function sampleAlpha(alphaImage, u, v) {
+  const { pixels, width, height } = alphaImage;
+  const x = Math.min(width - 1, Math.max(0, Math.round(u * (width - 1))));
+  const y = Math.min(height - 1, Math.max(0, Math.round(v * (height - 1))));
+  return pixels[(y * width + x) * 4 + 3] / 255;
+}
+
+function smoothstep(edge0, edge1, value) {
+  const t = Math.min(1, Math.max(0, (value - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
 function makeSteam(THREE, count) {
   const group = new THREE.Group();
   const texture = makeSteamTexture(THREE);
@@ -236,21 +448,22 @@ function makeSteam(THREE, count) {
   for (let i = 0; i < count; i += 1) {
     const material = new THREE.SpriteMaterial({
       map: texture,
-      color: 0xfff6ec,
+      color: 0xfff8f1,
       transparent: true,
       opacity: 0,
       depthWrite: false,
+      depthTest: false,
       blending: THREE.NormalBlending,
     });
     const sprite = new THREE.Sprite(material);
     const seed = {
-      x: (Math.random() - 0.5) * 0.42,
-      z: Math.random() * 0.06,
-      y: Math.random() * 0.28,
-      speed: 0.035 + Math.random() * 0.03,
+      x: (Math.random() - 0.5) * 0.7,
+      z: Math.random() * 0.04,
+      y: Math.random() * 0.5,
+      speed: 0.024 + Math.random() * 0.018,
       drift: Math.random() * Math.PI * 2,
-      width: 0.14 + Math.random() * 0.08,
-      height: 0.26 + Math.random() * 0.12,
+      width: 0.14 + Math.random() * 0.1,
+      height: 0.46 + Math.random() * 0.22,
     };
     sprite.scale.set(seed.width, seed.height, 1);
     group.add(sprite);
@@ -260,47 +473,57 @@ function makeSteam(THREE, count) {
     group,
     update(time) {
       wisps.forEach(({ sprite, seed }) => {
-        const cycle = (seed.y + time * seed.speed) % 0.42;
-        const fade = Math.sin((cycle / 0.42) * Math.PI);
+        const cycle = (seed.y + time * seed.speed) % 0.62;
+        const fade = Math.sin((cycle / 0.62) * Math.PI);
         sprite.position.set(
-          seed.x + Math.sin(time * 0.55 + seed.drift) * 0.035,
+          seed.x + Math.sin(time * 0.42 + seed.drift) * 0.045,
           cycle,
           seed.z
         );
-        sprite.material.opacity = 0.34 * fade;
+        sprite.material.opacity = 0.78 * fade;
       });
     },
   };
 }
 
-function makeSteamTexture(THREE) {
-  const size = 64;
+function makeContactShadow(THREE, width, height, opacity) {
+  const size = 256;
   const canvasEl = document.createElement("canvas");
   canvasEl.width = size;
   canvasEl.height = size;
   const ctx = canvasEl.getContext("2d");
-  const gradient = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
-  gradient.addColorStop(0, "rgba(255, 248, 240, 0.7)");
-  gradient.addColorStop(0.45, "rgba(255, 248, 240, 0.18)");
+  const gradient = ctx.createRadialGradient(128, 128, 18, 128, 128, 118);
+  gradient.addColorStop(0, "rgba(28, 22, 12, 0.55)");
+  gradient.addColorStop(0.45, "rgba(28, 22, 12, 0.22)");
+  gradient.addColorStop(1, "rgba(28, 22, 12, 0)");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, size, size);
+  const texture = new THREE.CanvasTexture(canvasEl);
+  texture.needsUpdate = true;
+  return new THREE.Mesh(
+    new THREE.PlaneGeometry(width, height),
+    new THREE.MeshBasicMaterial({
+      map: texture,
+      transparent: true,
+      opacity,
+      depthWrite: false,
+    })
+  );
+}
+
+function makeSteamTexture(THREE) {
+  const size = 128;
+  const canvasEl = document.createElement("canvas");
+  canvasEl.width = size;
+  canvasEl.height = size;
+  const ctx = canvasEl.getContext("2d");
+  const gradient = ctx.createRadialGradient(64, 78, 4, 64, 64, 58);
+  gradient.addColorStop(0, "rgba(255, 252, 248, 0.95)");
+  gradient.addColorStop(0.34, "rgba(255, 248, 240, 0.42)");
   gradient.addColorStop(1, "rgba(255, 248, 240, 0)");
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, size, size);
   const texture = new THREE.CanvasTexture(canvasEl);
   texture.needsUpdate = true;
   return texture;
-}
-
-function makeShadowTexture(THREE) {
-  const size = 256;
-  const canvasEl = document.createElement("canvas");
-  canvasEl.width = size;
-  canvasEl.height = size;
-  const ctx = canvasEl.getContext("2d");
-  const gradient = ctx.createRadialGradient(128, 128, 12, 128, 128, 120);
-  gradient.addColorStop(0, "rgba(32, 20, 12, 0.2)");
-  gradient.addColorStop(0.55, "rgba(32, 20, 12, 0.07)");
-  gradient.addColorStop(1, "rgba(32, 20, 12, 0)");
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, size, size);
-  return new THREE.CanvasTexture(canvasEl);
 }

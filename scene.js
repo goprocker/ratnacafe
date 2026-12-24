@@ -59,17 +59,20 @@ async function startScene() {
   camera.position.set(compact ? 3.2 : 2.95, compact ? 1.9 : 1.68, compact ? 4.15 : 3.85);
 
   const steel = new THREE.MeshMatcapMaterial({ matcap: makeSteelMatcap(THREE) });
-  const idliMat = new THREE.MeshStandardMaterial({
-    color: 0xe8d7c0,
-    roughness: 0.78,
-    metalness: 0.02,
+  const idliMat = new THREE.MeshPhysicalMaterial({
+    color: 0xeadcc8,
+    roughness: 0.72,
+    sheen: 0.55,
+    sheenColor: new THREE.Color(0xfff6ea),
+    bumpMap: makeBumpTexture(THREE),
+    bumpScale: 0.025,
   });
   const sambarMat = new THREE.MeshPhysicalMaterial({
-    color: 0x9a4318,
-    roughness: 0.18,
-    metalness: 0.04,
-    clearcoat: 0.8,
-    clearcoatRoughness: 0.16,
+    color: 0x8f3c16,
+    roughness: 0.14,
+    metalness: 0.03,
+    clearcoat: 0.95,
+    clearcoatRoughness: 0.1,
   });
   const coffeeMat = new THREE.MeshStandardMaterial({
     color: 0x6a3b22,
@@ -125,10 +128,13 @@ async function startScene() {
   const steam = still ? null : makeSteam(THREE, high ? 48 : 18);
   if (steam) scene.add(steam.points);
 
-  scene.add(new THREE.HemisphereLight(0xfff4e6, 0x8a7866, 1.05));
-  const key = new THREE.DirectionalLight(0xfff1dc, 1.6);
+  scene.add(new THREE.HemisphereLight(0xfff4e6, 0x8a7866, 0.85));
+  const key = new THREE.DirectionalLight(0xfff1dc, 2.1);
   key.position.set(2.4, 3.8, 2.2);
   scene.add(key);
+  const fill = new THREE.DirectionalLight(0xd7e4d2, 0.45);
+  fill.position.set(-2.2, 1.4, -1.2);
+  scene.add(fill);
 
   const pointer = { x: 0, y: 0 };
   const pointerTarget = { x: 0, y: 0 };
@@ -338,6 +344,28 @@ function makeSteelMatcap(THREE) {
   }
   const texture = new THREE.CanvasTexture(canvasEl);
   texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+function makeBumpTexture(THREE) {
+  const size = 128;
+  const canvasEl = document.createElement("canvas");
+  canvasEl.width = size;
+  canvasEl.height = size;
+  const ctx = canvasEl.getContext("2d");
+  const image = ctx.createImageData(size, size);
+  for (let i = 0; i < image.data.length; i += 4) {
+    const n = 160 + Math.random() * 80;
+    image.data[i] = n;
+    image.data[i + 1] = n;
+    image.data[i + 2] = n;
+    image.data[i + 3] = 255;
+  }
+  ctx.putImageData(image, 0, 0);
+  const texture = new THREE.CanvasTexture(canvasEl);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(3, 3);
   return texture;
 }
 

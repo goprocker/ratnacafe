@@ -53,7 +53,7 @@ async function startScene() {
   renderer.toneMapping = THREE.NoToneMapping;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(compact ? 34 : 30, 1, 0.1, 40);
+  const camera = new THREE.PerspectiveCamera(compact ? 34 : 32, 1, 0.1, 40);
 
   const loader = new THREE.TextureLoader();
   const [photo, depthTex] = await Promise.all([
@@ -75,7 +75,7 @@ async function startScene() {
   const segmentsX = high ? 240 : still ? 160 : 128;
   const segmentsY = Math.round(segmentsX * (720 / 1280));
   const geometry = new THREE.PlaneGeometry(planeW, planeH, segmentsX, segmentsY);
-  displaceByDepth(geometry, depthTex.image, high ? 0.28 : 0.22);
+  displaceByDepth(geometry, depthTex.image, high ? 0.34 : still ? 0.26 : 0.28);
 
   const photoMesh = new THREE.Mesh(
     geometry,
@@ -99,7 +99,7 @@ async function startScene() {
 
   const steam = still ? null : makeSteam(THREE, high ? 9 : 6);
   if (steam) {
-    steam.group.position.set(-0.2, -0.02, 0.4);
+    steam.group.position.set(-0.12, 0.06, 0.5);
     set.add(steam.group);
   }
 
@@ -119,7 +119,7 @@ async function startScene() {
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     const vFov = (camera.fov * Math.PI) / 180;
-    const margin = compact ? 0.98 : 0.96;
+    const margin = compact ? 0.97 : 0.95;
     const fitH = (planeH * margin) / (2 * Math.tan(vFov / 2));
     const fitW = (planeW * margin) / (2 * Math.tan(vFov / 2) * camera.aspect);
     fitDistance = Math.max(fitH, fitW);
@@ -140,13 +140,15 @@ async function startScene() {
     pointer.x += (pointerTarget.x - pointer.x) * 0.055;
     pointer.y += (pointerTarget.y - pointer.y) * 0.055;
 
-    const driftX = still ? 0 : Math.sin(t * 0.18) * 0.06;
-    const driftY = still ? 0 : Math.cos(t * 0.14) * 0.025;
+    const driftX = still ? 0 : Math.sin(t * 0.18) * 0.07;
+    const driftY = still ? 0 : Math.cos(t * 0.14) * 0.03;
+    const restX = still ? 0.08 : 0.12;
+    const restY = still ? 0.05 : 0.07;
 
-    camera.position.x = 0.05 + driftX + pointer.x * 0.3 + heroProgress * 0.16;
-    camera.position.y = 0.04 + driftY + pointer.y * 0.12 + heroProgress * 0.06;
-    camera.position.z = fitDistance - heroProgress * 0.08;
-    camera.lookAt(0.0, 0.0, 0.08);
+    camera.position.x = restX + driftX + pointer.x * 0.38 + heroProgress * 0.2;
+    camera.position.y = restY + driftY + pointer.y * 0.16 + heroProgress * 0.08;
+    camera.position.z = fitDistance - heroProgress * 0.1;
+    camera.lookAt(0.0, -0.01, 0.1);
 
     if (!still && steam) steam.update(t);
 
@@ -201,7 +203,7 @@ function displaceByDepth(geometry, image, strength) {
     const v = uv.getY(i);
     const depth = sampleDepth(pixels, canvasEl.width, canvasEl.height, u, 1 - v);
     const edge = Math.min(u, 1 - u, v, 1 - v);
-    const fade = Math.min(1, edge / 0.045);
+    const fade = Math.min(1, edge / 0.08);
     position.setZ(i, depth * strength * fade);
   }
 
@@ -247,8 +249,8 @@ function makeSteam(THREE, count) {
       y: Math.random() * 0.28,
       speed: 0.035 + Math.random() * 0.03,
       drift: Math.random() * Math.PI * 2,
-      width: 0.1 + Math.random() * 0.06,
-      height: 0.2 + Math.random() * 0.1,
+      width: 0.14 + Math.random() * 0.08,
+      height: 0.26 + Math.random() * 0.12,
     };
     sprite.scale.set(seed.width, seed.height, 1);
     group.add(sprite);
@@ -258,14 +260,14 @@ function makeSteam(THREE, count) {
     group,
     update(time) {
       wisps.forEach(({ sprite, seed }) => {
-        const cycle = (seed.y + time * seed.speed) % 0.36;
-        const fade = Math.sin((cycle / 0.36) * Math.PI);
+        const cycle = (seed.y + time * seed.speed) % 0.42;
+        const fade = Math.sin((cycle / 0.42) * Math.PI);
         sprite.position.set(
-          seed.x + Math.sin(time * 0.55 + seed.drift) * 0.03,
+          seed.x + Math.sin(time * 0.55 + seed.drift) * 0.035,
           cycle,
           seed.z
         );
-        sprite.material.opacity = 0.16 * fade;
+        sprite.material.opacity = 0.34 * fade;
       });
     },
   };

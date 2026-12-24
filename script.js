@@ -53,7 +53,7 @@ function updateDepth() {
     const rect = plate.getBoundingClientRect();
     const offset = (rect.top + rect.height / 2 - window.innerHeight / 2) / window.innerHeight;
     const img = plate.querySelector("img");
-    if (img) img.style.transform = `translateY(${offset * -16}px)`;
+    if (img) img.style.transform = `translateY(${offset * -22}px)`;
   });
 }
 

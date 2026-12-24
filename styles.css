@@ -268,7 +268,8 @@ p {
   height: auto;
   isolation: isolate;
   overflow: hidden;
-  box-shadow: 0 24px 50px rgba(40, 24, 16, 0.12);
+  background: #e7dfd2;
+  box-shadow: 0 28px 60px rgba(40, 24, 16, 0.14);
 }
 
 #scene,

@@ -24,6 +24,20 @@ function updateProgress() {
   progress.style.width = `${Math.min(1, Math.max(0, value)) * 100}%`;
 }
 
-updateProgress();
-window.addEventListener("scroll", updateProgress, { passive: true });
-window.addEventListener("resize", updateProgress);
+const plates = document.querySelectorAll(".plate");
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function updateDepth() {
+  updateProgress();
+  if (reduceMotion) return;
+  plates.forEach((plate) => {
+    const rect = plate.getBoundingClientRect();
+    const offset = (rect.top + rect.height / 2 - window.innerHeight / 2) / window.innerHeight;
+    const img = plate.querySelector("img");
+    if (img) img.style.transform = `translateY(${offset * -12}px)`;
+  });
+}
+
+updateDepth();
+window.addEventListener("scroll", updateDepth, { passive: true });
+window.addEventListener("resize", updateDepth);

@@ -258,7 +258,7 @@ p {
 
 .hero-stage {
   position: relative;
-  min-height: 54vh;
+  min-height: 42vh;
   isolation: isolate;
 }
 
@@ -404,6 +404,7 @@ body.no-webgl #scene {
   height: 320px;
   object-fit: cover;
   box-shadow: 18px 28px 50px rgba(40, 24, 16, 0.16);
+  will-change: transform;
 }
 
 .plate figcaption {
@@ -498,7 +499,7 @@ body.no-webgl #scene {
   }
 
   .plate:hover {
-    transform: rotateY(0deg) translateY(-8px);
+    transform: translateY(-8px);
   }
 }
 
@@ -526,7 +527,7 @@ body.no-webgl #scene {
   }
 
   .hero-stage {
-    min-height: calc(100svh - var(--header) - 2rem);
+    min-height: min(72vh, 640px);
   }
 
   .story {

@@ -58,19 +58,19 @@ async function startScene() {
   const camera = new THREE.PerspectiveCamera(compact ? 34 : 32, 1, 0.1, 40);
 
   const loader = new THREE.TextureLoader();
-  const [backgroundMap, plateMap, tumblerMap, depthTex] = await Promise.all([
-    loader.loadAsync("assets/hero-bg.png"),
+  const [plateMap, tumblerMap, depthTex] = await Promise.all([
     loader.loadAsync("assets/hero-plate.png"),
     loader.loadAsync("assets/hero-tumbler.png"),
     loader.loadAsync("assets/hero-sambar-idli-depth.png"),
   ]);
 
-  [backgroundMap, plateMap, tumblerMap].forEach((texture) => {
+  [plateMap, tumblerMap].forEach((texture) => {
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = high ? 8 : 2;
     texture.minFilter = THREE.LinearFilter;
     texture.magFilter = THREE.LinearFilter;
     texture.generateMipmaps = false;
+    texture.premultiplyAlpha = false;
   });
   depthTex.colorSpace = THREE.NoColorSpace;
   depthTex.minFilter = THREE.LinearFilter;
@@ -79,20 +79,9 @@ async function startScene() {
 
   const planeW = 2.56;
   const planeH = planeW * (720 / 1280);
-  const segmentsX = high ? 220 : still ? 140 : 112;
+  const segmentsX = high ? 280 : still ? 160 : 140;
   const segmentsY = Math.round(segmentsX * (720 / 1280));
   const displacement = high ? 0.56 : still ? 0.4 : 0.46;
-
-  const background = new THREE.Mesh(
-    new THREE.PlaneGeometry(planeW, planeH, 1, 1),
-    new THREE.MeshBasicMaterial({
-      map: backgroundMap,
-      transparent: true,
-      depthWrite: false,
-    })
-  );
-  background.position.z = 0;
-  background.renderOrder = 0;
 
   const plateGeometry = new THREE.PlaneGeometry(planeW, planeH, segmentsX, segmentsY);
   const plateAlpha = readAlpha(plateMap.image);
@@ -106,7 +95,7 @@ async function startScene() {
     zMin: plateStats.zMin,
     zMax: plateStats.zMax,
     displacement,
-    layers: ["background", "plate", "tumbler"],
+    layers: ["plate", "tumbler"],
   });
 
   const plate = new THREE.Mesh(
@@ -131,15 +120,17 @@ async function startScene() {
   tumbler.position.z = 0.5;
   tumbler.renderOrder = 4;
 
-  const plateShadow = makeContactShadow(THREE, 1.72, 0.62, 0.42);
-  plateShadow.position.set(-0.14, -0.46, 0.18);
+  const plateShadow = makeContactShadow(THREE, 1.92, 0.58, 0.62);
+  const plateShadowAt = pixelToPlane(572, 692, planeW, planeH);
+  plateShadow.position.set(plateShadowAt.x, plateShadowAt.y, 0.08);
   plateShadow.renderOrder = 1;
-  const tumblerShadow = makeContactShadow(THREE, 0.52, 0.28, 0.38);
-  tumblerShadow.position.set(0.8, 0.02, 0.42);
+  const tumblerShadow = makeContactShadow(THREE, 0.5, 0.2, 0.5);
+  const tumblerShadowAt = pixelToPlane(1048, 308, planeW, planeH);
+  tumblerShadow.position.set(tumblerShadowAt.x, tumblerShadowAt.y, 0.32);
   tumblerShadow.renderOrder = 3;
 
   const set = new THREE.Group();
-  set.add(background, plateShadow, plate, tumblerShadow, tumbler);
+  set.add(plateShadow, plate, tumblerShadow, tumbler);
 
   let plateWire = null;
   if (debugSide) {
@@ -158,7 +149,8 @@ async function startScene() {
 
   const steam = still ? null : makeSteam(THREE, high ? 18 : 12);
   if (steam) {
-    steam.group.position.set(-0.02, -0.28, 0.64);
+    const steamAt = pixelToPlane(548, 470, planeW, planeH);
+    steam.group.position.set(steamAt.x, steamAt.y, 0.64);
     steam.group.renderOrder = 5;
     set.add(steam.group);
   }
@@ -194,9 +186,11 @@ async function startScene() {
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     const vFov = (camera.fov * Math.PI) / 180;
-    const fill = compact ? 0.74 : 0.78;
-    const fitH = planeH / (2 * Math.tan(vFov / 2) * fill);
-    const fitW = planeW / (2 * Math.tan(vFov / 2) * camera.aspect * fill);
+    const fill = compact ? 0.93 : 0.9;
+    const contentW = ((1188 - 96) / 1280) * planeW;
+    const contentH = ((708 - 12) / 720) * planeH;
+    const fitH = contentH / (2 * Math.tan(vFov / 2) * fill);
+    const fitW = contentW / (2 * Math.tan(vFov / 2) * camera.aspect * fill);
     fitDistance = Math.max(fitH, fitW);
     layoutLayers();
   }
@@ -283,6 +277,13 @@ async function startScene() {
   else requestAnimationFrame(frame);
 }
 
+function pixelToPlane(px, py, planeW, planeH) {
+  return {
+    x: (px / 1280 - 0.5) * planeW,
+    y: (0.5 - py / 720) * planeH,
+  };
+}
+
 function readAlpha(image) {
   const canvasEl = document.createElement("canvas");
   canvasEl.width = image.width;
@@ -300,7 +301,7 @@ function displacePlate(geometry, depthImage, alphaImage, rimDistance, strength) 
   const depth = blurDepth(readAlpha(depthImage), 2);
   const position = geometry.attributes.position;
   const uv = geometry.attributes.uv;
-  const feather = Math.max(18, Math.round(alphaImage.width * 0.028));
+  const feather = Math.max(148, Math.round(alphaImage.width * 0.12));
 
   for (let i = 0; i < position.count; i += 1) {
     const u = uv.getX(i);
@@ -308,7 +309,9 @@ function displacePlate(geometry, depthImage, alphaImage, rimDistance, strength) 
     const sample = sampleDepth(depth.pixels, depth.width, depth.height, u, 1 - v);
     const alpha = sampleAlpha(alphaImage, u, 1 - v);
     const edge = sampleDistance(rimDistance, u, 1 - v);
-    const hold = smoothstep(0.2, 0.85, alpha) * smoothstep(2, feather, edge);
+    // Keep a wide band inside the steel rim flat. Raised sambar and idli
+    // vertices otherwise slide past the rim silhouette when the camera yaws.
+    const hold = smoothstep(0.2, 0.85, alpha) * smoothstep(96, feather, edge);
     position.setZ(i, sample * strength * hold);
   }
 
@@ -492,10 +495,11 @@ function makeContactShadow(THREE, width, height, opacity) {
   canvasEl.width = size;
   canvasEl.height = size;
   const ctx = canvasEl.getContext("2d");
-  const gradient = ctx.createRadialGradient(128, 128, 18, 128, 128, 118);
-  gradient.addColorStop(0, "rgba(28, 22, 12, 0.55)");
-  gradient.addColorStop(0.45, "rgba(28, 22, 12, 0.22)");
-  gradient.addColorStop(1, "rgba(28, 22, 12, 0)");
+  const gradient = ctx.createRadialGradient(128, 128, 10, 128, 128, 120);
+  gradient.addColorStop(0, "rgba(36, 24, 14, 0.78)");
+  gradient.addColorStop(0.34, "rgba(36, 24, 14, 0.34)");
+  gradient.addColorStop(0.68, "rgba(36, 24, 14, 0.1)");
+  gradient.addColorStop(1, "rgba(36, 24, 14, 0)");
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, size, size);
   const texture = new THREE.CanvasTexture(canvasEl);

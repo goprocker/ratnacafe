@@ -200,11 +200,11 @@ p {
 }
 
 .hero {
-  min-height: calc(100svh - var(--header));
-  padding: 1.5rem var(--pad) 6.5rem;
+  min-height: 0;
+  padding: 1.1rem var(--pad) 1.35rem;
   display: grid;
-  gap: 1.5rem;
-  align-items: end;
+  gap: 1.15rem;
+  align-items: start;
 }
 
 .hero-lead {
@@ -257,13 +257,15 @@ p {
 }
 
 .hero-visual {
-  width: 100%;
+  width: calc(100% + 1.1 * var(--pad));
+  margin-left: calc(-0.55 * var(--pad));
+  margin-right: calc(-0.55 * var(--pad));
 }
 
 .hero-stage {
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 8 / 5;
   min-height: 0;
   height: auto;
   isolation: isolate;
@@ -297,7 +299,7 @@ p {
 }
 
 .stage-note {
-  margin: 0.7rem 0 0;
+  margin: 0.45rem calc(0.55 * var(--pad)) 0;
   color: var(--muted);
   font-size: 0.72rem;
   letter-spacing: 0.04em;
@@ -536,14 +538,25 @@ body.no-webgl #scene {
     grid-template-columns: minmax(280px, 0.9fr) minmax(340px, 1.1fr);
     align-items: center;
     gap: 2rem;
+    min-height: calc(100svh - var(--header));
     padding-top: 0.5rem;
     padding-bottom: 2.5rem;
+  }
+
+  .hero-visual {
+    width: 100%;
+    margin-left: 0;
+    margin-right: 0;
   }
 
   .hero-stage {
     min-height: 0;
     height: auto;
-    aspect-ratio: 16 / 9;
+    aspect-ratio: 8 / 5;
+  }
+
+  .stage-note {
+    margin-right: 0;
   }
 
   .story {
